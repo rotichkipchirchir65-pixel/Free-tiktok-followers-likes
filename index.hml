@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Device Fingerprint Target Link</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet" />
+  <style>
+    body { background: #222; color: #0de440; font-family: 'Fira Code', monospace; padding: 36px; }
+    #loading { font-size: 1.3em; padding: 38px; background: #111; border-radius: 6px; display: inline-block; border: 2px solid #0de440; }
+    .hidden { display: none; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+    .dot { animation: blink 1s infinite; }
+  </style>
+</head>
+<body>
+  <h1>Device Fingerprint Target Link</h1>
+  <div id="loading">
+    Loading device fingerprint <span class="dot">•</span> <span class="dot">•</span> <span class="dot">•</span>
+  </div>
+  <script>
+    async function getIPInfo() {
+      try {
+        const req = await fetch('https://ipinfo.io/json');
+        const ipData = await req.json();
+
+        // Try reverse geocoding for address details
+        let geoData = {};
+        if (ipData.loc) {
+          let [lat, lon] = ipData.loc.split(",");
+          try {
+            const geo = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`);
+            geoData = await geo.json();
+          } catch {}
+        }
+
+        // Address fields
+        const addr = ((geoData && geoData.address) ? geoData.address : {});
+        return {
+          ip: ipData.ip,
+          city: ipData.city || "Unknown",
+          country: ipData.country || "Unknown",
+          loc: ipData.loc || "Unknown",
+          isp: ipData.org || "Unknown",
+          timezone: ipData.timezone || "Unknown",
+          county: addr.county || "Unknown",
+          ward: addr.suburb || addr.ward || "Unknown",
+          mainLocation: addr.city || addr.town || addr.village || ipData.city || "Unknown",
+          road: addr.road || "Unknown"
+        };
+      } catch {
+        return {
+          ip: "?", city: "?", country: "?", loc: "?", isp:"?", timezone:"?",
+          county: "Unknown", ward: "Unknown", mainLocation: "Unknown", road: "Unknown"
+        };
+      }
+    }
+    function getDeviceInfo() {
+      return {
+        userAgent: navigator.userAgent,
+        language: navigator.language,
+        platform: navigator.platform,
+        cookieEnabled: navigator.cookieEnabled,
+        screen: {
+          width: screen.width,
+          height: screen.height,
+          orientation: screen.orientation?.type || "unknown"
+        },
+        timezoneOffset: new Date().getTimezoneOffset(),
+        colorDepth: screen.colorDepth,
+        deviceMemory: navigator.deviceMemory || "unknown",
+        hardwareConcurrency: navigator.hardwareConcurrency || "unknown"
+      };
+    }
+    (async()=>{
+      const deviceInfo = getDeviceInfo();
+      const ipDetails = await getIPInfo();
+      const output = { ...deviceInfo, ...ipDetails };
+      // Expose global variable for fetcher!
+      window.__deviceFingerprint__ = output;
+      // Put it as a JSON script tag
+      const hidden = document.createElement("script");
+      hidden.type = "application/json";
+      hidden.id = "device-fingerprint-data";
+      hidden.textContent = JSON.stringify(output);
+      document.body.appendChild(hidden);
+      // But DO NOT show anything to user, just keep "loading"
+    })();
+  </script>
+</body>
+</html>
